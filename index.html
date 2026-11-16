@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="cfio-endpoint" content="https://kasasagi.nakamido.workers.dev">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="build" content="832b389">
+<meta name="theme-color" content="#14110f">
+<title>喫茶カササギ、最後の大仕事</title>
+<meta name="description" content="4〜5人で通話しながら遊ぶ、協力謎解き（約60分）">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=832b389">
+</head>
+<body>
+<div id="app"></div>
+
+<div class="netbar" id="netBar" hidden>📡 通信が切れました。つなぎ直し中…</div>
+<div class="toast" id="toast" hidden></div>
+
+<div class="overlay" id="takeover" hidden>
+  <div class="panel">
+    <p>別の画面（タブ・端末）で、同じ席に入り直しました。</p>
+    <button class="btn primary" id="btnRetake">この画面で続ける</button>
+    <button class="btn ghost" id="btnTakeoverHome">トップに戻る</button>
+  </div>
+</div>
+
+<div class="sheet" id="logSheet" hidden>
+  <div class="sheet-head"><b>📜 これまでの記録</b><button class="btn ghost small" id="btnLogClose">閉じる</button></div>
+  <div class="sheet-body" id="logBody"></div>
+</div>
+
+<script src="socket.io/socket.io.js?v=832b389"></script>
+<script type="module" src="app.js?v=832b389"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 // 喫茶カササギ、最後の大仕事 — 画面
 /* global io */
-import * as bgm from "./bgm.js?v=832b389";
+import * as bgm from "./bgm.js?v=55ddd42";
 
 const $ = (s) => document.querySelector(s);
 function el(tag, props = {}, kids = []) {
@@ -139,6 +139,7 @@ socket.on("state", (st) => {
   lastRxAt = Date.now();
   netUp();
   clockOffset = st.now - Date.now();
+  if (V && V.phase === "lobby" && st.phase !== "lobby") window.kazoe?.("play"); // 遊ばれた回数
   V = st;
   render();
 });

@@ -8,6 +8,8 @@
  *             'connect'・'disconnect'（理由: 'io server disconnect'・'io client disconnect'・'transport close'・'ping timeout'）・'connect_error'
  *   つながっていないあいだの emit は、Socket.IO と同じくためておき、つながったら送る
  *   opts: reconnection（既定 true）・reconnectionDelay（1000）・reconnectionDelayMax（5000）・randomizationFactor（0.5）・auth・autoConnect
+ *         timeout（4000）・timeoutMax（20000）: つなぎ始めて返事がないまま止まった接続を見切る時間。見切るたびに倍（4秒→8秒→16秒→20秒）にのばす
+ *         （電波が遅いだけの人を切り続けないため）。見切ったら 'connect_error'（timeout）を出して張り直す。false なら見切らない（2026-12-27 追加）
  */
 (function (root) {
   'use strict';
@@ -86,6 +88,8 @@
     this._acks = {};
     this._attempts = 0;
     this._rt = null;
+    this._ht = null; // つなぎ始めの見切りのタイマー
+    this._hangs = 0; // 続けて見切った回数
     this._wd = null;
     this._lastRx = 0;
     this._pi = 25000;
@@ -113,6 +117,18 @@
     try { ws = new root.WebSocket(url); } catch (e) { this._fail(null, e); return; }
     this._ws = ws;
     var opened = false;
+    // つなぎ始めたまま（または、開いたのに最初の {"t":"open"} が来ないまま）止まると、onclose も onerror も来ない → 時間で見切る
+    clearTimeout(this._ht);
+    if (this.opts.timeout !== false) {
+      var first = this.opts.timeout != null ? this.opts.timeout : 4000;
+      var most = this.opts.timeoutMax != null ? this.opts.timeoutMax : 20000;
+      this._ht = setTimeout(function () {
+        if (self._ws !== ws || opened) return;
+        self._hangs++;
+        self._drop(ws);
+        self._fail(ws, new Error('timeout'));
+      }, Math.max(first, Math.min(most, first * Math.pow(2, this._hangs))));
+    }
     ws.onopen = function () { if (self._ws !== ws) return; self._lastRx = Date.now(); };
     ws.onmessage = function (e) {
       if (self._ws !== ws) return;
@@ -122,6 +138,8 @@
       try { m = JSON.parse(e.data); } catch (err) { return; }
       if (m.t === 'open') {
         opened = true;
+        clearTimeout(self._ht);
+        self._hangs = 0;
         self._pi = m.pi || self._pi;
         self._pt = m.pt || self._pt;
         self.io.engine._pingInterval = self._pi; // Socket.IO と同じ名前（試験が見る）
@@ -159,9 +177,16 @@
     }, 1000);
   };
 
+  // もう使わない接続を片づける（あとから返事が来ても、何も起きないようにする）
+  Socket.prototype._drop = function (w) {
+    w.onopen = w.onmessage = w.onclose = w.onerror = null;
+    try { w.close(); } catch (e) { /* もう閉じている */ }
+  };
+
   Socket.prototype._fail = function (ws, err) {
     if (ws && this._ws !== ws) return;
     this._ws = null;
+    clearTimeout(this._ht);
     var e = err instanceof Error ? err : new Error('websocket error');
     e.type = 'TransportError';
     this._fire('connect_error', e);
@@ -173,8 +198,9 @@
     if (ws && this._ws !== ws) return;
     var w = this._ws;
     this._ws = null;
-    if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch (e) { /* もう閉じている */ } }
+    if (w) this._drop(w);
     clearInterval(this._wd);
+    clearTimeout(this._ht);
     var was = this.connected;
     this.connected = false;
     this.disconnected = true;
@@ -275,6 +301,7 @@
 
   Socket.prototype.disconnect = function () {
     this._manual = true;
+    if (this._hangs > 1) this._hangs = 1; // 次は短すぎない時間（8秒）から。0 に戻すと、遅い回線の人が押し直すたびに4秒で切られる
     clearTimeout(this._rt);
     if (this._ws) {
       if (this.connected) this._raw('{"t":"bye"}');

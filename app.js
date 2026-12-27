@@ -1,6 +1,6 @@
 // 喫茶カササギ、最後の大仕事 — 画面
 /* global io */
-import * as bgm from "./bgm.js?v=55ddd42";
+import * as bgm from "./bgm.js?v=8a2e731";
 
 const $ = (s) => document.querySelector(s);
 function el(tag, props = {}, kids = []) {
